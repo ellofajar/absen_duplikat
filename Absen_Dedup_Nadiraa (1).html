@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Absen Dedup — Nadiraa Banda Aceh</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg:       #f0f2f5;
+  --surface:  #ffffff;
+  --card:     #ffffff;
+  --border:   #e2e6ec;
+  --accent:   #1a56db;
+  --accent2:  #e3192a;
+  --green:    #0e9f6e;
+  --warn:     #ff6b35;
+  --text:     #111827;
+  --muted:    #6b7280;
+  --mono:     'JetBrains Mono', monospace;
+  --sans:     'Plus Jakarta Sans', sans-serif;
+  --radius:   10px;
+  --shadow:   0 1px 4px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+.topbar {
+  background: var(--accent);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 12px,
+    rgba(255,255,255,.04) 12px,
+    rgba(255,255,255,.04) 24px
+  );
+  color: #fff;
+  padding: 1.1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.topbar h1 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+
+.topbar h1 .dot {
+  width: 8px; height: 8px;
+  background: #fbbf24;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.topbar p {
+  font-family: var(--mono);
+  font-size: .7rem;
+  opacity: .75;
+  letter-spacing: .06em;
+}
+
+.wrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.75rem 2rem;
+}
+
+.upload-zone {
+  background: var(--surface);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 2.5rem 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+  position: relative;
+  margin-bottom: 1.25rem;
+}
+
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: #eff4ff; }
+
+.upload-zone input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+
+.upload-icon { font-size: 2.2rem; margin-bottom: .6rem; }
+
+.upload-zone h2 { font-size: 1rem; font-weight: 700; margin-bottom: .3rem; }
+
+.upload-zone p { font-size: .8rem; color: var(--muted); font-family: var(--mono); }
+
+.file-loaded {
+  display: none;
+  align-items: center;
+  gap: .75rem;
+  background: #ecfdf5;
+  border: 1.5px solid #6ee7b7;
+  border-radius: var(--radius);
+  padding: .9rem 1.25rem;
+  margin-bottom: 1.25rem;
+  font-size: .85rem;
+  font-weight: 600;
+  color: #065f46;
+}
+
+.file-loaded.show { display: flex; }
+.file-loaded .fn { font-family: var(--mono); font-weight: 400; font-size: .78rem; }
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+
+.btn {
+  font-family: var(--sans);
+  font-size: .84rem;
+  font-weight: 700;
+  padding: .6rem 1.3rem;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: transform .12s, box-shadow .12s, opacity .12s;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+.btn:active:not(:disabled) { transform: translateY(0); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-export  { background: var(--green); color: #fff; }
+.btn-reset   { background: #fff; color: var(--muted); border: 1.5px solid var(--border); }
+
+.stats { display: none; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.stats.show { display: flex; }
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .7rem 1.2rem;
+  box-shadow: var(--shadow);
+  min-width: 110px;
+}
+
+.stat .val { font-size: 1.5rem; font-weight: 800; line-height: 1; margin-bottom: .1rem; }
+.stat .lbl { font-size: .68rem; font-family: var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.stat.s-rows .val   { color: var(--accent); }
+.stat.s-removed .val { color: var(--warn); }
+.stat.s-clean .val  { color: var(--green); }
+
+.tbl-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.tbl-head-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .9rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  font-size: .78rem;
+  font-weight: 700;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.tbl-head-bar span { font-family: var(--mono); color: var(--muted); font-weight: 400; font-size: .72rem; }
+
+.tbl-scroll { overflow-x: auto; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: .74rem;
+  white-space: nowrap;
+}
+
+thead th {
+  background: #f8f9fb;
+  padding: .6rem 1rem;
+  text-align: left;
+  font-size: .63rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  border-bottom: 2px solid var(--border);
+}
+
+thead th.scan-h { color: var(--accent); }
+thead th.removed-h { color: var(--warn); }
+
+tbody tr { border-bottom: 1px solid #f0f2f5; }
+tbody tr:hover { background: #fafbfd; }
+tbody tr:last-child { border-bottom: none; }
+
+td { padding: .55rem 1rem; }
+td.c-id   { color: var(--muted); font-size: .7rem; }
+td.c-name { font-weight: 600; font-family: var(--sans); font-size: .8rem; }
+td.c-date { color: var(--accent); font-weight: 500; }
+td.c-scan { color: #1f7a4e; }
+td.c-dup  { color: #9ca3af; text-decoration: line-through; font-size: .68rem; }
+td.c-rm   { color: var(--warn); font-weight: 700; }
+
+.empty {
+  text-align: center;
+  padding: 3.5rem 1rem;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: .82rem;
+}
+
+.empty .icon { font-size: 2rem; display: block; margin-bottom: .5rem; }
+
+.legend {
+  display: none;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  font-size: .75rem;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.legend.show { display: flex; }
+.legend span { display: flex; align-items: center; gap: .35rem; }
+.dot-g { width:8px;height:8px;background:#1f7a4e;border-radius:50%;display:inline-block; }
+.dot-r { width:8px;height:8px;background:#9ca3af;border-radius:50%;display:inline-block; }
+.dot-w { width:8px;height:8px;background:var(--warn);border-radius:50%;display:inline-block; }
+
+.toast {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  background: #111827;
+  color: #fff;
+  font-family: var(--mono);
+  font-size: .78rem;
+  padding: .7rem 1.1rem;
+  border-radius: 8px;
+  z-index: 99;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: all .3s cubic-bezier(.34,1.56,.64,1);
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+
+@media (max-width: 600px) {
+  .wrap { padding: 1rem; }
+  .topbar { padding: .9rem 1rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1><span class="dot"></span> Absen Dedup Tool</h1>
+  <p>NADIRAA BANDA ACEH // HAPUS DUPLIKAT SCAN</p>
+</div>
+
+<div class="wrap">
+
+  <div class="upload-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".xlsx,.xls" />
+    <div class="upload-icon">📂</div>
+    <h2>Upload File Excel Absen</h2>
+    <p>Drag & drop atau klik untuk pilih file .xlsx / .xls</p>
+  </div>
+
+  <div class="file-loaded" id="fileLoaded">
+    <span>✅</span>
+    <div>
+      <div id="fileName" class="fn"></div>
+      <div id="fileInfo" style="font-size:.72rem;color:#065f46;margin-top:.15rem;"></div>
+    </div>
+  </div>
+
+  <div id="sheetSelector" style="display:none; margin-bottom:1.25rem;">
+    <label style="font-size:.82rem;font-weight:600;margin-right:.6rem;">Sheet:</label>
+    <select id="sheetSelect" style="font-family:var(--mono);font-size:.8rem;padding:.4rem .75rem;border-radius:6px;border:1.5px solid var(--border);background:#fff;cursor:pointer;">
+    </select>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="btnProcess" onclick="processData()" disabled>⚡ Proses Deduplikasi</button>
+    <button class="btn btn-export"  id="btnExport"  onclick="exportExcel()"  disabled>⬇ Export Excel</button>
+    <button class="btn btn-reset"   onclick="resetAll()">✕ Reset</button>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat s-rows"><div class="val" id="sTotal">0</div><div class="lbl">Total Baris</div></div>
+    <div class="stat s-removed"><div class="val" id="sRemoved">0</div><div class="lbl">Scan Dihapus</div></div>
+    <div class="stat s-clean"><div class="val" id="sAffected">0</div><div class="lbl">Baris Terpengaruh</div></div>
+  </div>
+
+  <div class="legend" id="legend">
+    <span><span class="dot-g"></span> Scan unik (digeser kiri)</span>
+    <span><span class="dot-w"></span> Jumlah duplikat dihapus</span>
+  </div>
+
+  <div class="tbl-wrap">
+    <div class="tbl-head-bar">
+      <strong>Hasil Preview</strong>
+      <span id="tblInfo">— belum ada data —</span>
+    </div>
+    <div class="tbl-scroll">
+      <div class="empty" id="emptyMsg">
+        <span class="icon">📋</span>
+        Upload file Excel terlebih dahulu, lalu klik Proses Deduplikasi
+      </div>
+      <table id="resultTable" style="display:none;"></table>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let workbook = null;
+let rawRows  = [];
+let headers  = [];
+let processed = [];
+let scanStart = 4;
+
+// ── FILE UPLOAD ──────────────────────────────────────────────────────────────
+const fileInput = document.getElementById('fileInput');
+const dropZone  = document.getElementById('dropZone');
+
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+function handleFile(file) {
+  if (!/\.(xlsx|xls)$/i.test(file.name)) { toast('⚠ Hanya file .xlsx atau .xls yang didukung'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    workbook = XLSX.read(e.target.result, { type: 'array' });
+    const sheets = workbook.SheetNames;
+
+    const sel = document.getElementById('sheetSelect');
+    sel.innerHTML = sheets.map(s => `<option value="${s}">${s}</option>`).join('');
+    document.getElementById('sheetSelector').style.display = sheets.length > 1 ? 'block' : 'none';
+
+    loadSheet(sheets[0]);
+
+    document.getElementById('fileLoaded').classList.add('show');
+    document.getElementById('fileName').textContent = file.name;
+    document.getElementById('btnProcess').disabled = false;
+    toast('✓ File berhasil dibaca');
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById('sheetSelect').addEventListener('change', function() {
+  loadSheet(this.value);
+  clearResults();
+});
+
+function loadSheet(sheetName) {
+  const ws = workbook.Sheets[sheetName];
+  rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+  while (rawRows.length && rawRows[rawRows.length-1].every(c => c === '')) rawRows.pop();
+
+  const totalData = rawRows.length > 1 ? rawRows.length - 1 : 0;
+  document.getElementById('fileInfo').textContent =
+    `${sheetName} — ${totalData} baris data, ${rawRows[0] ? rawRows[0].length : 0} kolom`;
+}
+
+function excelTimeToHHMM(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  if (typeof v === 'string') {
+    if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(v.trim())) return v.trim().slice(0,5);
+    return v;
+  }
+  if (typeof v === 'number') {
+    const frac = v % 1;
+    const totalMin = Math.round(frac * 24 * 60);
+    const hh = Math.floor(totalMin / 60) % 24;
+    const mm = totalMin % 60;
+    return String(hh).padStart(2,'0') + ':' + String(mm).padStart(2,'0');
+  }
+  return String(v);
+}
+
+// ── PROCESS ──────────────────────────────────────────────────────────────────
+function processData() {
+  if (!rawRows.length) { toast('⚠ Belum ada data'); return; }
+
+  headers = rawRows[0].map(String);
+
+  const tIdx = headers.findIndex(h => /tanggal/i.test(h));
+  scanStart = tIdx >= 0 ? tIdx + 1 : 4;
+
+  let totalRemoved = 0;
+  let affectedRows = 0;
+  processed = [];
+
+  for (let i = 1; i < rawRows.length; i++) {
+    const row = [...rawRows[i]];
+    while (row.length < headers.length) row.push('');
+
+    const fixedPart = row.slice(0, scanStart).map((v, i) => {
+      if (i === scanStart - 1) {
+        if (typeof v === 'number') {
+          const d = XLSX.SSF.parse_date_code(v);
+          if (d) return String(d.d).padStart(2,'0') + '/' + String(d.m).padStart(2,'0') + '/' + d.y;
+        }
+        return v === '' ? '' : String(v);
+      }
+      return v === '' ? '' : String(v);
+    });
+
+    const scanVals = row.slice(scanStart).map(v => {
+      if (v === '' || v === null || v === undefined) return '';
+      return excelTimeToHHMM(v);
+    });
+
+    const { unique, dupValues, removedCount } = dedup(scanVals);
+    totalRemoved += removedCount;
+    if (removedCount > 0) affectedRows++;
+
+    processed.push({ row, fixedPart, scanVals, unique, dupValues, removedCount });
+  }
+
+  document.getElementById('sTotal').textContent    = processed.length;
+  document.getElementById('sRemoved').textContent  = totalRemoved;
+  document.getElementById('sAffected').textContent = affectedRows;
+  document.getElementById('stats').classList.add('show');
+  document.getElementById('legend').classList.add('show');
+  document.getElementById('tblInfo').textContent =
+    `${processed.length} baris — ${totalRemoved} duplikat dihapus`;
+
+  renderTable();
+  document.getElementById('btnExport').disabled = false;
+  toast(`✓ Selesai: ${totalRemoved} scan duplikat dihapus dari ${affectedRows} baris`);
+}
+
+// Duplikat dihapus, nilai unik digeser kiri, sisa slot diisi ''
+function dedup(scanArr) {
+  const seen = new Set();
+  const unique = [];         // hanya nilai unik, compact (tanpa lubang)
+  const dupValues = new Set();
+  let removedCount = 0;
+
+  for (const v of scanArr) {
+    if (!v) continue;        // slot kosong asli → skip, tidak masuk unique
+    if (!seen.has(v)) {
+      seen.add(v);
+      unique.push(v);        // pertama kali muncul → simpan
+    } else {
+      dupValues.add(v);
+      removedCount++;        // duplikat → buang
+    }
+  }
+
+  // Pad kanan dengan '' agar panjang sama dengan scanArr
+  const result = [...unique];
+  while (result.length < scanArr.length) result.push('');
+
+  return { unique: result, dupValues, removedCount };
+}
+
+// ── RENDER TABLE ─────────────────────────────────────────────────────────────
+function renderTable() {
+  const tbl = document.getElementById('resultTable');
+  const scanHeaders = headers.slice(scanStart);
+
+  let html = '<thead><tr>';
+  headers.slice(0, scanStart).forEach(h => { html += `<th>${h}</th>`; });
+  scanHeaders.forEach(h => html += `<th class="scan-h">${h}</th>`);
+  html += '<th class="removed-h">Dup</th></tr></thead><tbody>';
+
+  for (const r of processed) {
+    html += '<tr>';
+    r.fixedPart.forEach((v, i) => {
+      let cls = '';
+      if (i === 0) cls = 'c-id';
+      else if (i === 1) cls = 'c-name';
+      else if (i === scanStart - 1) cls = 'c-date';
+      html += `<td class="${cls}">${v}</td>`;
+    });
+
+    const maxScanCols = scanHeaders.length;
+    for (let k = 0; k < maxScanCols; k++) {
+      const v = r.unique[k] || '';
+      if (v) {
+        html += `<td class="c-scan">${v}</td>`;   // nilai unik → hijau
+      } else {
+        html += `<td></td>`;                       // slot kosong (hasil geser kiri)
+      }
+    }
+
+    html += `<td class="${r.removedCount > 0 ? 'c-rm' : ''}">${r.removedCount > 0 ? '-'+r.removedCount : '—'}</td>`;
+    html += '</tr>';
+  }
+
+  html += '</tbody>';
+  tbl.innerHTML = html;
+  tbl.style.display = 'table';
+  document.getElementById('emptyMsg').style.display = 'none';
+}
+
+// ── EXPORT ───────────────────────────────────────────────────────────────────
+function exportExcel() {
+  if (!processed.length) { toast('⚠ Proses data dulu'); return; }
+
+  const wsData = [headers];
+  for (const r of processed) {
+    const maxScanCols = headers.length - scanStart;
+    // r.unique sudah position-aware (panjang sama dengan scanVals), tinggal pad
+    const padded = [...r.unique];
+    while (padded.length < maxScanCols) padded.push('');
+    wsData.push([...r.fixedPart, ...padded]);
+  }
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+  // Force scan columns sebagai text agar HH:MM tidak berubah jadi angka
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  for (let R = 1; R <= range.e.r; R++) {
+    for (let C = scanStart; C <= range.e.c; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (ws[addr] && ws[addr].v !== '') {
+        ws[addr].t = 's';
+      }
+    }
+  }
+
+  ws['!cols'] = headers.map((h, i) => {
+    if (i === 0) return { wch: 8 };
+    if (i === 1) return { wch: 20 };
+    if (i === 2) return { wch: 16 };
+    if (i === 3) return { wch: 13 };
+    return { wch: 9 };
+  });
+
+  const sheetName = document.getElementById('sheetSelect').value || 'Absen';
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+
+  const fname = `Absen_Dedup_${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb, fname);
+  toast(`✓ "${fname}" berhasil diunduh`);
+}
+
+// ── RESET ────────────────────────────────────────────────────────────────────
+function resetAll() {
+  workbook = null; rawRows = []; processed = []; headers = [];
+  fileInput.value = '';
+  document.getElementById('fileLoaded').classList.remove('show');
+  document.getElementById('sheetSelector').style.display = 'none';
+  document.getElementById('btnProcess').disabled = true;
+  document.getElementById('btnExport').disabled  = true;
+  document.getElementById('stats').classList.remove('show');
+  document.getElementById('legend').classList.remove('show');
+  document.getElementById('tblInfo').textContent = '— belum ada data —';
+  document.getElementById('resultTable').style.display = 'none';
+  document.getElementById('resultTable').innerHTML = '';
+  document.getElementById('emptyMsg').style.display = '';
+}
+
+function clearResults() {
+  processed = [];
+  document.getElementById('btnExport').disabled = true;
+  document.getElementById('stats').classList.remove('show');
+  document.getElementById('legend').classList.remove('show');
+  document.getElementById('resultTable').style.display = 'none';
+  document.getElementById('resultTable').innerHTML = '';
+  document.getElementById('emptyMsg').style.display = '';
+  document.getElementById('tblInfo').textContent = '— belum ada data —';
+}
+
+// ── TOAST ────────────────────────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
