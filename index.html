@@ -392,10 +392,10 @@ function exportPDF() {
       .filter(r => (r.dept || '(Tanpa Departemen)') === g.dept)
       .sort((a, b) => a.nama.localeCompare(b.nama) || dateKey(a.tgl) - dateKey(b.tgl));
 
-    const head = ['No', 'Nama', 'Tanggal'];
+    const head = ['Nama', 'Tanggal'];
     for (let k = 1; k <= maxScan; k++) head.push('Scan ' + k);
-    const body = rows.map((r, i) => {
-      const row = [i + 1, r.nama, dateStr(r.tgl)];
+    const body = rows.map(r => {
+      const row = [r.nama, dateStr(r.tgl)];
       for (let k = 0; k < maxScan; k++) row.push(r.scans[k] || '');
       return row;
     });
@@ -416,7 +416,7 @@ function exportPDF() {
       styles: { fontSize: 8.5, cellPadding: 3.5, halign: 'center', valign: 'middle',
                 textColor: 0, lineColor: 0, lineWidth: 0.4, fillColor: 255 },
       headStyles: { fillColor: 255, textColor: 0, fontStyle: 'bold', lineColor: 0, lineWidth: 0.6 },
-      columnStyles: { 0: { cellWidth: 28 }, 1: { halign: 'left', cellWidth: 110 }, 2: { cellWidth: 70 } }
+      columnStyles: { 0: { halign: 'left', cellWidth: 110 }, 1: { cellWidth: 70 } }
     });
   });
 
