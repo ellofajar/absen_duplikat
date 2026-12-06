@@ -244,27 +244,37 @@ function dedup(minutes, win) {
 // ── PROCESS ──────────────────────────────────────────────────────────────────
 function processData() {
   if (rawRows.length < 2) { toast('⚠ Belum ada data'); return; }
+  // (format didukung: Nama|Departemen|Tanggal|Waktu... atau format scanlog PIN|NIP|Nama|...|Kantor|Tanggal|Scan 1..N, jam boleh pakai detik)
   let win = parseInt(document.getElementById('winMin').value, 10);
   if (isNaN(win) || win < 0) win = 10;
 
-  const head = rawRows[0].map(h => String(h).trim());
-  let iNama = head.findIndex(h => /nama/i.test(h));
+  // Cari baris header (yang memuat "Nama" dan "Tanggal"); baris di atasnya (mis. "Pegawai", "Data scanlog") diabaikan
+  let hdrIdx = 0;
+  for (let i = 0; i < Math.min(rawRows.length, 15); i++) {
+    const cells = rawRows[i].map(h => String(h).trim());
+    if (cells.some(h => /^nama/i.test(h)) && cells.some(h => /tanggal|tgl/i.test(h))) { hdrIdx = i; break; }
+  }
+  const head = rawRows[hdrIdx].map(h => String(h).trim());
+  let iNama = head.findIndex(h => /^nama/i.test(h));
   let iDept = head.findIndex(h => /depart|dept/i.test(h));
+  let iKantor = head.findIndex(h => /kantor|cabang|lokasi/i.test(h));
   let iTgl  = head.findIndex(h => /tanggal|tgl/i.test(h));
   let iWkt  = head.findIndex(h => /waktu|scan|jam/i.test(h));
   if (iNama < 0) iNama = 0;
-  if (iDept < 0) iDept = 1;
   if (iTgl  < 0) iTgl  = 2;
-  if (iWkt  < 0) iWkt  = iTgl + 1;   // semua kolom sejak "Waktu" ke kanan = scan
+  if (iDept < 0 && iKantor < 0) iDept = 1;
+  if (iWkt  < 0) iWkt  = iTgl + 1;   // semua kolom sejak "Waktu"/"Scan 1" ke kanan = scan
 
   records = [];
   let totalRemoved = 0, affected = 0;
   maxScan = 0;
 
-  for (let i = 1; i < rawRows.length; i++) {
+  for (let i = hdrIdx + 1; i < rawRows.length; i++) {
     const r = rawRows[i];
     const nama = String(r[iNama] ?? '').trim();
-    const dept = String(r[iDept] ?? '').trim();
+    // Departemen; jika kosong (seperti format scanlog) pakai kolom Kantor
+    let dept = iDept >= 0 ? String(r[iDept] ?? '').trim() : '';
+    if (!dept && iKantor >= 0) dept = String(r[iKantor] ?? '').trim();
     const tgl  = parseDate(r[iTgl]);
     let mins = [];
     for (let c = iWkt; c < r.length; c++) mins = mins.concat(extractTimes(r[c]));
