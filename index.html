@@ -3,286 +3,80 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Absen Dedup — Nadiraa Banda Aceh</title>
+<title>Absen Dedup — Nadiraa</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
 :root {
-  --bg:       #f0f2f5;
-  --surface:  #ffffff;
-  --card:     #ffffff;
-  --border:   #e2e6ec;
-  --accent:   #1a56db;
-  --accent2:  #e3192a;
-  --green:    #0e9f6e;
-  --warn:     #ff6b35;
-  --text:     #111827;
-  --muted:    #6b7280;
-  --mono:     'JetBrains Mono', monospace;
-  --sans:     'Plus Jakarta Sans', sans-serif;
-  --radius:   10px;
-  --shadow:   0 1px 4px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+  --bg:#f0f2f5; --surface:#fff; --border:#e2e6ec; --accent:#1a56db; --green:#0e9f6e;
+  --warn:#ff6b35; --text:#111827; --muted:#6b7280;
+  --mono:'JetBrains Mono',monospace; --sans:'Plus Jakarta Sans',sans-serif;
+  --radius:10px; --shadow:0 1px 4px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.06);
 }
-
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-body {
-  font-family: var(--sans);
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-}
-
-.topbar {
-  background: var(--accent);
-  background-image: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 12px,
-    rgba(255,255,255,.04) 12px,
-    rgba(255,255,255,.04) 24px
-  );
-  color: #fff;
-  padding: 1.1rem 2rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.topbar h1 {
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: -.02em;
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-}
-
-.topbar h1 .dot {
-  width: 8px; height: 8px;
-  background: #fbbf24;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.topbar p {
-  font-family: var(--mono);
-  font-size: .7rem;
-  opacity: .75;
-  letter-spacing: .06em;
-}
-
-.wrap {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 1.75rem 2rem;
-}
-
-.upload-zone {
-  background: var(--surface);
-  border: 2px dashed var(--border);
-  border-radius: var(--radius);
-  padding: 2.5rem 2rem;
-  text-align: center;
-  cursor: pointer;
-  transition: border-color .2s, background .2s;
-  position: relative;
-  margin-bottom: 1.25rem;
-}
-
-.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: #eff4ff; }
-
-.upload-zone input[type=file] {
-  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
-}
-
-.upload-icon { font-size: 2.2rem; margin-bottom: .6rem; }
-
-.upload-zone h2 { font-size: 1rem; font-weight: 700; margin-bottom: .3rem; }
-
-.upload-zone p { font-size: .8rem; color: var(--muted); font-family: var(--mono); }
-
-.file-loaded {
-  display: none;
-  align-items: center;
-  gap: .75rem;
-  background: #ecfdf5;
-  border: 1.5px solid #6ee7b7;
-  border-radius: var(--radius);
-  padding: .9rem 1.25rem;
-  margin-bottom: 1.25rem;
-  font-size: .85rem;
-  font-weight: 600;
-  color: #065f46;
-}
-
-.file-loaded.show { display: flex; }
-.file-loaded .fn { font-family: var(--mono); font-weight: 400; font-size: .78rem; }
-
-.controls {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  flex-wrap: wrap;
-  margin-bottom: 1.5rem;
-}
-
-.btn {
-  font-family: var(--sans);
-  font-size: .84rem;
-  font-weight: 700;
-  padding: .6rem 1.3rem;
-  border: none;
-  border-radius: 7px;
-  cursor: pointer;
-  transition: transform .12s, box-shadow .12s, opacity .12s;
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-}
-
-.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.12); }
-.btn:active:not(:disabled) { transform: translateY(0); }
-.btn:disabled { opacity: .4; cursor: not-allowed; }
-
-.btn-primary { background: var(--accent); color: #fff; }
-.btn-export  { background: var(--green); color: #fff; }
-.btn-reset   { background: #fff; color: var(--muted); border: 1.5px solid var(--border); }
-
-.stats { display: none; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-.stats.show { display: flex; }
-
-.stat {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: .7rem 1.2rem;
-  box-shadow: var(--shadow);
-  min-width: 110px;
-}
-
-.stat .val { font-size: 1.5rem; font-weight: 800; line-height: 1; margin-bottom: .1rem; }
-.stat .lbl { font-size: .68rem; font-family: var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.stat.s-rows .val   { color: var(--accent); }
-.stat.s-removed .val { color: var(--warn); }
-.stat.s-clean .val  { color: var(--green); }
-
-.tbl-wrap {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-
-.tbl-head-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: .9rem 1.25rem;
-  border-bottom: 1px solid var(--border);
-  font-size: .78rem;
-  font-weight: 700;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.tbl-head-bar span { font-family: var(--mono); color: var(--muted); font-weight: 400; font-size: .72rem; }
-
-.tbl-scroll { overflow-x: auto; }
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--mono);
-  font-size: .74rem;
-  white-space: nowrap;
-}
-
-thead th {
-  background: #f8f9fb;
-  padding: .6rem 1rem;
-  text-align: left;
-  font-size: .63rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-  color: var(--muted);
-  border-bottom: 2px solid var(--border);
-}
-
-thead th.scan-h { color: var(--accent); }
-thead th.removed-h { color: var(--warn); }
-
-tbody tr { border-bottom: 1px solid #f0f2f5; }
-tbody tr:hover { background: #fafbfd; }
-tbody tr:last-child { border-bottom: none; }
-
-td { padding: .55rem 1rem; }
-td.c-id   { color: var(--muted); font-size: .7rem; }
-td.c-name { font-weight: 600; font-family: var(--sans); font-size: .8rem; }
-td.c-date { color: var(--accent); font-weight: 500; }
-td.c-scan { color: #1f7a4e; }
-td.c-dup  { color: #9ca3af; text-decoration: line-through; font-size: .68rem; }
-td.c-rm   { color: var(--warn); font-weight: 700; }
-
-.empty {
-  text-align: center;
-  padding: 3.5rem 1rem;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: .82rem;
-}
-
-.empty .icon { font-size: 2rem; display: block; margin-bottom: .5rem; }
-
-.legend {
-  display: none;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-  font-size: .75rem;
-  font-family: var(--mono);
-  color: var(--muted);
-}
-
-.legend.show { display: flex; }
-.legend span { display: flex; align-items: center; gap: .35rem; }
-.dot-g { width:8px;height:8px;background:#1f7a4e;border-radius:50%;display:inline-block; }
-.dot-r { width:8px;height:8px;background:#9ca3af;border-radius:50%;display:inline-block; }
-.dot-w { width:8px;height:8px;background:var(--warn);border-radius:50%;display:inline-block; }
-
-.toast {
-  position: fixed;
-  bottom: 1.5rem;
-  right: 1.5rem;
-  background: #111827;
-  color: #fff;
-  font-family: var(--mono);
-  font-size: .78rem;
-  padding: .7rem 1.1rem;
-  border-radius: 8px;
-  z-index: 99;
-  opacity: 0;
-  transform: translateY(12px);
-  transition: all .3s cubic-bezier(.34,1.56,.64,1);
-  pointer-events: none;
-}
-.toast.show { opacity: 1; transform: translateY(0); }
-
-@media (max-width: 600px) {
-  .wrap { padding: 1rem; }
-  .topbar { padding: .9rem 1rem; }
-}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh}
+.topbar{background:var(--accent);background-image:repeating-linear-gradient(-45deg,transparent,transparent 12px,rgba(255,255,255,.04) 12px,rgba(255,255,255,.04) 24px);color:#fff;padding:1.1rem 2rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.topbar h1{font-size:1.15rem;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:.6rem}
+.topbar h1 .dot{width:8px;height:8px;background:#fbbf24;border-radius:50%;display:inline-block}
+.topbar p{font-family:var(--mono);font-size:.7rem;opacity:.75;letter-spacing:.06em}
+.wrap{max-width:1280px;margin:0 auto;padding:1.75rem 2rem}
+.upload-zone{background:var(--surface);border:2px dashed var(--border);border-radius:var(--radius);padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;position:relative;margin-bottom:1.25rem}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:#eff4ff}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:2.2rem;margin-bottom:.6rem}
+.upload-zone h2{font-size:1rem;font-weight:700;margin-bottom:.3rem}
+.upload-zone p{font-size:.8rem;color:var(--muted);font-family:var(--mono)}
+.file-loaded{display:none;align-items:center;gap:.75rem;background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:var(--radius);padding:.9rem 1.25rem;margin-bottom:1.25rem;font-size:.85rem;font-weight:600;color:#065f46}
+.file-loaded.show{display:flex}
+.file-loaded .fn{font-family:var(--mono);font-weight:400;font-size:.78rem}
+.controls{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:1.5rem}
+.win{display:flex;align-items:center;gap:.5rem;background:#fff;border:1.5px solid var(--border);border-radius:7px;padding:.35rem .75rem;font-size:.8rem;font-weight:600}
+.win input{width:56px;font-family:var(--mono);font-size:.85rem;padding:.25rem .4rem;border:1px solid var(--border);border-radius:5px;text-align:center}
+.btn{font-family:var(--sans);font-size:.84rem;font-weight:700;padding:.6rem 1.3rem;border:none;border-radius:7px;cursor:pointer;transition:transform .12s,box-shadow .12s,opacity .12s;display:inline-flex;align-items:center;gap:.45rem}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-export{background:var(--green);color:#fff}
+.btn-pdf{background:#e3192a;color:#fff}
+.btn-reset{background:#fff;color:var(--muted);border:1.5px solid var(--border)}
+.stats{display:none;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem}
+.stats.show{display:flex}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.7rem 1.2rem;box-shadow:var(--shadow);min-width:110px}
+.stat .val{font-size:1.5rem;font-weight:800;line-height:1;margin-bottom:.1rem}
+.stat .lbl{font-size:.68rem;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stat.s-rows .val{color:var(--accent)} .stat.s-removed .val{color:var(--warn)} .stat.s-clean .val{color:var(--green)} .stat.s-scan .val{color:#7c3aed}
+.meta{display:none;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:.8rem 1.25rem;margin-bottom:1.25rem;font-size:.85rem;box-shadow:var(--shadow)}
+.meta.show{display:block}
+.meta b{font-weight:700}
+.tbl-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.tbl-head-bar{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.25rem;border-bottom:1px solid var(--border);font-size:.78rem;font-weight:700;gap:1rem;flex-wrap:wrap}
+.tbl-head-bar span{font-family:var(--mono);color:var(--muted);font-weight:400;font-size:.72rem}
+.tbl-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:.74rem;white-space:nowrap}
+thead th{background:#f8f9fb;padding:.6rem 1rem;text-align:left;font-size:.63rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:2px solid var(--border)}
+thead th.scan-h{color:var(--accent)} thead th.removed-h{color:var(--warn)}
+tbody tr{border-bottom:1px solid #f0f2f5} tbody tr:hover{background:#fafbfd} tbody tr:last-child{border-bottom:none}
+td{padding:.55rem 1rem}
+td.c-name{font-weight:600;font-family:var(--sans);font-size:.8rem}
+td.c-dept{color:var(--muted);font-size:.7rem}
+td.c-date{color:var(--accent);font-weight:500}
+td.c-scan{color:#1f7a4e}
+td.c-dup{color:#9ca3af;text-decoration:line-through;font-size:.68rem}
+td.c-rm{color:var(--warn);font-weight:700}
+.empty{text-align:center;padding:3.5rem 1rem;color:var(--muted);font-family:var(--mono);font-size:.82rem}
+.empty .icon{font-size:2rem;display:block;margin-bottom:.5rem}
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#111827;color:#fff;font-family:var(--mono);font-size:.78rem;padding:.7rem 1.1rem;border-radius:8px;z-index:99;opacity:0;transform:translateY(12px);transition:all .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+@media (max-width:600px){.wrap{padding:1rem}.topbar{padding:.9rem 1rem}}
 </style>
 </head>
 <body>
 
 <div class="topbar">
   <h1><span class="dot"></span> Absen Dedup Tool</h1>
-  <p>NADIRAA BANDA ACEH // HAPUS DUPLIKAT SCAN</p>
+  <p>NADIRAA // HAPUS DUPLIKAT SCAN (RENTANG MENIT)</p>
 </div>
 
 <div class="wrap">
@@ -291,7 +85,7 @@ td.c-rm   { color: var(--warn); font-weight: 700; }
     <input type="file" id="fileInput" accept=".xlsx,.xls" />
     <div class="upload-icon">📂</div>
     <h2>Upload File Excel Absen</h2>
-    <p>Drag & drop atau klik untuk pilih file .xlsx / .xls</p>
+    <p>Kolom: Nama | Departemen | Tanggal | Waktu (scan berikutnya di kolom sebelahnya)</p>
   </div>
 
   <div class="file-loaded" id="fileLoaded">
@@ -302,27 +96,26 @@ td.c-rm   { color: var(--warn); font-weight: 700; }
     </div>
   </div>
 
-  <div id="sheetSelector" style="display:none; margin-bottom:1.25rem;">
+  <div id="sheetSelector" style="display:none;margin-bottom:1.25rem;">
     <label style="font-size:.82rem;font-weight:600;margin-right:.6rem;">Sheet:</label>
-    <select id="sheetSelect" style="font-family:var(--mono);font-size:.8rem;padding:.4rem .75rem;border-radius:6px;border:1.5px solid var(--border);background:#fff;cursor:pointer;">
-    </select>
+    <select id="sheetSelect" style="font-family:var(--mono);font-size:.8rem;padding:.4rem .75rem;border-radius:6px;border:1.5px solid var(--border);background:#fff;cursor:pointer;"></select>
   </div>
 
   <div class="controls">
+    <div class="win">Rentang dedup <input type="number" id="winMin" value="10" min="0" max="120"> menit</div>
     <button class="btn btn-primary" id="btnProcess" onclick="processData()" disabled>⚡ Proses Deduplikasi</button>
-    <button class="btn btn-export"  id="btnExport"  onclick="exportExcel()"  disabled>⬇ Export Excel</button>
+    <button class="btn btn-export"  id="btnExport"  onclick="exportExcel()" disabled>⬇ Export Excel</button>
+    <button class="btn btn-pdf"     id="btnPdf"     onclick="exportPDF()"   disabled>📄 Export PDF</button>
     <button class="btn btn-reset"   onclick="resetAll()">✕ Reset</button>
   </div>
+
+  <div class="meta" id="meta"></div>
 
   <div class="stats" id="stats">
     <div class="stat s-rows"><div class="val" id="sTotal">0</div><div class="lbl">Total Baris</div></div>
     <div class="stat s-removed"><div class="val" id="sRemoved">0</div><div class="lbl">Scan Dihapus</div></div>
     <div class="stat s-clean"><div class="val" id="sAffected">0</div><div class="lbl">Baris Terpengaruh</div></div>
-  </div>
-
-  <div class="legend" id="legend">
-    <span><span class="dot-g"></span> Scan unik (digeser kiri)</span>
-    <span><span class="dot-w"></span> Jumlah duplikat dihapus</span>
+    <div class="stat s-scan"><div class="val" id="sMaxScan">0</div><div class="lbl">Kolom Scan</div></div>
   </div>
 
   <div class="tbl-wrap">
@@ -345,27 +138,24 @@ td.c-rm   { color: var(--warn); font-weight: 700; }
 
 <script>
 let workbook = null;
-let rawRows  = [];
-let headers  = [];
-let processed = [];
-let scanStart = 4;
+let rawRows = [];
+let records = [];     // hasil proses
+let maxScan = 0;
+let summary = null;   // { groups: [{dept, minD, maxD}] }
+
+const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
 // ── FILE UPLOAD ──────────────────────────────────────────────────────────────
 const fileInput = document.getElementById('fileInput');
 const dropZone  = document.getElementById('dropZone');
 
-dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
 dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
 dropZone.addEventListener('drop', e => {
-  e.preventDefault();
-  dropZone.classList.remove('drag');
-  const f = e.dataTransfer.files[0];
-  if (f) handleFile(f);
+  e.preventDefault(); dropZone.classList.remove('drag');
+  const f = e.dataTransfer.files[0]; if (f) handleFile(f);
 });
-
-fileInput.addEventListener('change', () => {
-  if (fileInput.files[0]) handleFile(fileInput.files[0]);
-});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
 
 function handleFile(file) {
   if (!/\.(xlsx|xls)$/i.test(file.name)) { toast('⚠ Hanya file .xlsx atau .xls yang didukung'); return; }
@@ -373,245 +163,306 @@ function handleFile(file) {
   reader.onload = e => {
     workbook = XLSX.read(e.target.result, { type: 'array' });
     const sheets = workbook.SheetNames;
-
     const sel = document.getElementById('sheetSelect');
-    sel.innerHTML = sheets.map(s => `<option value="${s}">${s}</option>`).join('');
+    sel.innerHTML = sheets.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
     document.getElementById('sheetSelector').style.display = sheets.length > 1 ? 'block' : 'none';
-
     loadSheet(sheets[0]);
-
     document.getElementById('fileLoaded').classList.add('show');
     document.getElementById('fileName').textContent = file.name;
     document.getElementById('btnProcess').disabled = false;
+    clearResults();
     toast('✓ File berhasil dibaca');
   };
   reader.readAsArrayBuffer(file);
 }
 
-document.getElementById('sheetSelect').addEventListener('change', function() {
-  loadSheet(this.value);
-  clearResults();
+document.getElementById('sheetSelect').addEventListener('change', function () {
+  loadSheet(this.value); clearResults();
 });
 
-function loadSheet(sheetName) {
-  const ws = workbook.Sheets[sheetName];
+function loadSheet(name) {
+  const ws = workbook.Sheets[name];
   rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
-  while (rawRows.length && rawRows[rawRows.length-1].every(c => c === '')) rawRows.pop();
-
-  const totalData = rawRows.length > 1 ? rawRows.length - 1 : 0;
-  document.getElementById('fileInfo').textContent =
-    `${sheetName} — ${totalData} baris data, ${rawRows[0] ? rawRows[0].length : 0} kolom`;
+  while (rawRows.length && rawRows[rawRows.length - 1].every(c => c === '' || c == null)) rawRows.pop();
+  const total = rawRows.length > 1 ? rawRows.length - 1 : 0;
+  const cols = rawRows.reduce((m, r) => Math.max(m, r.length), 0);
+  document.getElementById('fileInfo').textContent = `${name} — ${total} baris data, ${cols} kolom`;
 }
 
-function excelTimeToHHMM(v) {
-  if (v === '' || v === null || v === undefined) return '';
-  if (typeof v === 'string') {
-    if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(v.trim())) return v.trim().slice(0,5);
-    return v;
-  }
+// ── PARSER ───────────────────────────────────────────────────────────────────
+const pad = n => String(n).padStart(2, '0');
+const hhmm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+
+function parseDate(v) {
+  if (v === '' || v == null) return null;
   if (typeof v === 'number') {
-    const frac = v % 1;
-    const totalMin = Math.round(frac * 24 * 60);
-    const hh = Math.floor(totalMin / 60) % 24;
-    const mm = totalMin % 60;
-    return String(hh).padStart(2,'0') + ':' + String(mm).padStart(2,'0');
+    const d = XLSX.SSF.parse_date_code(v);
+    return d ? { y: d.y, m: d.m, d: d.d } : null;
   }
-  return String(v);
+  if (v instanceof Date) return { y: v.getFullYear(), m: v.getMonth() + 1, d: v.getDate() };
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+  if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if (m) { let y = +m[3]; if (y < 100) y += 2000; return { y, m: +m[2], d: +m[1] }; }
+  return null;
+}
+const dateKey = d => d ? d.y * 10000 + d.m * 100 + d.d : 0;
+const dateStr = d => d ? `${pad(d.d)}/${pad(d.m)}/${d.y}` : '';
+const dateLong = d => `${pad(d.d)} ${BULAN[d.m - 1]} ${d.y}`;
+
+// Ambil semua jam dari satu sel → array menit (bisa lebih dari satu jika sel berisi beberapa jam)
+function extractTimes(v) {
+  if (v === '' || v == null) return [];
+  if (typeof v === 'number') {
+    const frac = v - Math.floor(v);
+    return [Math.round(frac * 24 * 60) % (24 * 60)];
+  }
+  const out = [];
+  const re = /(\d{1,2})[:.](\d{2})/g;
+  let m;
+  const s = String(v);
+  while ((m = re.exec(s)) !== null) {
+    const h = +m[1], mi = +m[2];
+    if (h < 24 && mi < 60) out.push(h * 60 + mi);
+  }
+  return out;
+}
+
+// Dedup: urutkan, ambil scan PERTAMA, buang scan berikutnya yang jaraknya <= win menit dari scan yang disimpan
+function dedup(minutes, win) {
+  const sorted = [...minutes].sort((a, b) => a - b);
+  const keep = [], removed = [];
+  let anchor = null;
+  for (const t of sorted) {
+    if (anchor !== null && t - anchor <= win) removed.push(t);
+    else { keep.push(t); anchor = t; }
+  }
+  return { keep, removed };
 }
 
 // ── PROCESS ──────────────────────────────────────────────────────────────────
 function processData() {
-  if (!rawRows.length) { toast('⚠ Belum ada data'); return; }
+  if (rawRows.length < 2) { toast('⚠ Belum ada data'); return; }
+  let win = parseInt(document.getElementById('winMin').value, 10);
+  if (isNaN(win) || win < 0) win = 10;
 
-  headers = rawRows[0].map(String);
+  const head = rawRows[0].map(h => String(h).trim());
+  let iNama = head.findIndex(h => /nama/i.test(h));
+  let iDept = head.findIndex(h => /depart|dept/i.test(h));
+  let iTgl  = head.findIndex(h => /tanggal|tgl/i.test(h));
+  let iWkt  = head.findIndex(h => /waktu|scan|jam/i.test(h));
+  if (iNama < 0) iNama = 0;
+  if (iDept < 0) iDept = 1;
+  if (iTgl  < 0) iTgl  = 2;
+  if (iWkt  < 0) iWkt  = iTgl + 1;   // semua kolom sejak "Waktu" ke kanan = scan
 
-  const tIdx = headers.findIndex(h => /tanggal/i.test(h));
-  scanStart = tIdx >= 0 ? tIdx + 1 : 4;
-
-  let totalRemoved = 0;
-  let affectedRows = 0;
-  processed = [];
+  records = [];
+  let totalRemoved = 0, affected = 0;
+  maxScan = 0;
 
   for (let i = 1; i < rawRows.length; i++) {
-    const row = [...rawRows[i]];
-    while (row.length < headers.length) row.push('');
+    const r = rawRows[i];
+    const nama = String(r[iNama] ?? '').trim();
+    const dept = String(r[iDept] ?? '').trim();
+    const tgl  = parseDate(r[iTgl]);
+    let mins = [];
+    for (let c = iWkt; c < r.length; c++) mins = mins.concat(extractTimes(r[c]));
+    if (!nama && !tgl && !mins.length) continue;
 
-    const fixedPart = row.slice(0, scanStart).map((v, i) => {
-      if (i === scanStart - 1) {
-        if (typeof v === 'number') {
-          const d = XLSX.SSF.parse_date_code(v);
-          if (d) return String(d.d).padStart(2,'0') + '/' + String(d.m).padStart(2,'0') + '/' + d.y;
-        }
-        return v === '' ? '' : String(v);
-      }
-      return v === '' ? '' : String(v);
+    const { keep, removed } = dedup(mins, win);
+    totalRemoved += removed.length;
+    if (removed.length) affected++;
+    maxScan = Math.max(maxScan, keep.length);
+    records.push({
+      nama, dept, tgl,
+      scans: keep.map(hhmm),
+      removed: removed.map(hhmm),
+      rawCount: mins.length
     });
-
-    const scanVals = row.slice(scanStart).map(v => {
-      if (v === '' || v === null || v === undefined) return '';
-      return excelTimeToHHMM(v);
-    });
-
-    const { unique, dupValues, removedCount } = dedup(scanVals);
-    totalRemoved += removedCount;
-    if (removedCount > 0) affectedRows++;
-
-    processed.push({ row, fixedPart, scanVals, unique, dupValues, removedCount });
   }
+  if (maxScan < 1) maxScan = 1;
 
-  document.getElementById('sTotal').textContent    = processed.length;
+  // periode per departemen
+  const map = new Map();
+  for (const rc of records) {
+    const k = rc.dept || '(Tanpa Departemen)';
+    if (!map.has(k)) map.set(k, { dept: k, minD: null, maxD: null });
+    const g = map.get(k);
+    if (rc.tgl) {
+      if (!g.minD || dateKey(rc.tgl) < dateKey(g.minD)) g.minD = rc.tgl;
+      if (!g.maxD || dateKey(rc.tgl) > dateKey(g.maxD)) g.maxD = rc.tgl;
+    }
+  }
+  summary = { groups: [...map.values()], win };
+
+  document.getElementById('sTotal').textContent    = records.length;
   document.getElementById('sRemoved').textContent  = totalRemoved;
-  document.getElementById('sAffected').textContent = affectedRows;
+  document.getElementById('sAffected').textContent = affected;
+  document.getElementById('sMaxScan').textContent  = maxScan;
   document.getElementById('stats').classList.add('show');
-  document.getElementById('legend').classList.add('show');
   document.getElementById('tblInfo').textContent =
-    `${processed.length} baris — ${totalRemoved} duplikat dihapus`;
+    `${records.length} baris — ${totalRemoved} duplikat dihapus (rentang ${win} menit)`;
+
+  const meta = document.getElementById('meta');
+  meta.innerHTML = summary.groups.map(g =>
+    `<div><b>${esc(titleFor(g.dept))}</b> — Periode: ${esc(periodText(g))}</div>`).join('');
+  meta.classList.add('show');
 
   renderTable();
   document.getElementById('btnExport').disabled = false;
-  toast(`✓ Selesai: ${totalRemoved} scan duplikat dihapus dari ${affectedRows} baris`);
+  document.getElementById('btnPdf').disabled = false;
+  toast(`✓ Selesai: ${totalRemoved} scan duplikat dihapus dari ${affected} baris`);
 }
 
-// Duplikat dihapus, nilai unik digeser kiri, sisa slot diisi ''
-function dedup(scanArr) {
-  const seen = new Set();
-  const unique = [];         // hanya nilai unik, compact (tanpa lubang)
-  const dupValues = new Set();
-  let removedCount = 0;
-
-  for (const v of scanArr) {
-    if (!v) continue;        // slot kosong asli → skip, tidak masuk unique
-    if (!seen.has(v)) {
-      seen.add(v);
-      unique.push(v);        // pertama kali muncul → simpan
-    } else {
-      dupValues.add(v);
-      removedCount++;        // duplikat → buang
-    }
-  }
-
-  // Pad kanan dengan '' agar panjang sama dengan scanArr
-  const result = [...unique];
-  while (result.length < scanArr.length) result.push('');
-
-  return { unique: result, dupValues, removedCount };
+function titleFor(dept) {
+  const d = dept.replace('(Tanpa Departemen)', '').trim();
+  if (!d) return 'Absen Nadiraa';
+  return 'Absen ' + (/^nadiraa/i.test(d) ? d : 'Nadiraa ' + d);
+}
+function periodText(g) {
+  if (!g.minD) return '-';
+  if (dateKey(g.minD) === dateKey(g.maxD)) return dateLong(g.minD);
+  return `${dateLong(g.minD)} s/d ${dateLong(g.maxD)}`;
 }
 
-// ── RENDER TABLE ─────────────────────────────────────────────────────────────
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
 function renderTable() {
-  const tbl = document.getElementById('resultTable');
-  const scanHeaders = headers.slice(scanStart);
+  let html = '<thead><tr><th>Nama</th><th>Departemen</th><th>Tanggal</th>';
+  for (let k = 1; k <= maxScan; k++) html += `<th class="scan-h">Scan ${k}</th>`;
+  html += '<th class="removed-h">Dihapus</th></tr></thead><tbody>';
 
-  let html = '<thead><tr>';
-  headers.slice(0, scanStart).forEach(h => { html += `<th>${h}</th>`; });
-  scanHeaders.forEach(h => html += `<th class="scan-h">${h}</th>`);
-  html += '<th class="removed-h">Dup</th></tr></thead><tbody>';
-
-  for (const r of processed) {
-    html += '<tr>';
-    r.fixedPart.forEach((v, i) => {
-      let cls = '';
-      if (i === 0) cls = 'c-id';
-      else if (i === 1) cls = 'c-name';
-      else if (i === scanStart - 1) cls = 'c-date';
-      html += `<td class="${cls}">${v}</td>`;
-    });
-
-    const maxScanCols = scanHeaders.length;
-    for (let k = 0; k < maxScanCols; k++) {
-      const v = r.unique[k] || '';
-      if (v) {
-        html += `<td class="c-scan">${v}</td>`;   // nilai unik → hijau
-      } else {
-        html += `<td></td>`;                       // slot kosong (hasil geser kiri)
-      }
+  for (const r of records) {
+    html += `<tr><td class="c-name">${esc(r.nama)}</td><td class="c-dept">${esc(r.dept)}</td><td class="c-date">${dateStr(r.tgl)}</td>`;
+    for (let k = 0; k < maxScan; k++) {
+      html += r.scans[k] ? `<td class="c-scan">${r.scans[k]}</td>` : '<td></td>';
     }
-
-    html += `<td class="${r.removedCount > 0 ? 'c-rm' : ''}">${r.removedCount > 0 ? '-'+r.removedCount : '—'}</td>`;
+    html += r.removed.length
+      ? `<td class="c-rm" title="${r.removed.join(', ')}">-${r.removed.length} <span class="c-dup">${r.removed.join(' ')}</span></td>`
+      : '<td>—</td>';
     html += '</tr>';
   }
-
   html += '</tbody>';
+  const tbl = document.getElementById('resultTable');
   tbl.innerHTML = html;
   tbl.style.display = 'table';
   document.getElementById('emptyMsg').style.display = 'none';
 }
 
-// ── EXPORT ───────────────────────────────────────────────────────────────────
+// ── EXPORT EXCEL ─────────────────────────────────────────────────────────────
 function exportExcel() {
-  if (!processed.length) { toast('⚠ Proses data dulu'); return; }
-
-  const wsData = [headers];
-  for (const r of processed) {
-    const maxScanCols = headers.length - scanStart;
-    // r.unique sudah position-aware (panjang sama dengan scanVals), tinggal pad
-    const padded = [...r.unique];
-    while (padded.length < maxScanCols) padded.push('');
-    wsData.push([...r.fixedPart, ...padded]);
+  if (!records.length) { toast('⚠ Proses data dulu'); return; }
+  const head = ['Nama', 'Departemen', 'Tanggal'];
+  for (let k = 1; k <= maxScan; k++) head.push('Scan ' + k);
+  const rows = [head];
+  for (const r of records) {
+    const row = [r.nama, r.dept, dateStr(r.tgl)];
+    for (let k = 0; k < maxScan; k++) row.push(r.scans[k] || '');
+    rows.push(row);
   }
-
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-
-  // Force scan columns sebagai text agar HH:MM tidak berubah jadi angka
+  const ws = XLSX.utils.aoa_to_sheet(rows);
   const range = XLSX.utils.decode_range(ws['!ref']);
-  for (let R = 1; R <= range.e.r; R++) {
-    for (let C = scanStart; C <= range.e.c; C++) {
-      const addr = XLSX.utils.encode_cell({ r: R, c: C });
-      if (ws[addr] && ws[addr].v !== '') {
-        ws[addr].t = 's';
-      }
-    }
+  for (let R = 1; R <= range.e.r; R++) for (let C = 0; C <= range.e.c; C++) {
+    const a = XLSX.utils.encode_cell({ r: R, c: C });
+    if (ws[a] && ws[a].v !== '') ws[a].t = 's';
   }
-
-  ws['!cols'] = headers.map((h, i) => {
-    if (i === 0) return { wch: 8 };
-    if (i === 1) return { wch: 20 };
-    if (i === 2) return { wch: 16 };
-    if (i === 3) return { wch: 13 };
-    return { wch: 9 };
-  });
-
-  const sheetName = document.getElementById('sheetSelect').value || 'Absen';
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-
-  const fname = `Absen_Dedup_${new Date().toISOString().slice(0,10)}.xlsx`;
+  ws['!cols'] = head.map((h, i) => ({ wch: i === 0 ? 20 : i === 1 ? 22 : i === 2 ? 13 : 9 }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Absen');
+  const fname = `Absen_Dedup_${new Date().toISOString().slice(0, 10)}.xlsx`;
   XLSX.writeFile(wb, fname);
   toast(`✓ "${fname}" berhasil diunduh`);
 }
 
+// ── EXPORT PDF ───────────────────────────────────────────────────────────────
+function exportPDF() {
+  if (!records.length) { toast('⚠ Proses data dulu'); return; }
+  if (!window.jspdf) { toast('⚠ Library PDF gagal dimuat (cek koneksi internet)'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+
+  summary.groups.forEach((g, gi) => {
+    if (gi > 0) doc.addPage();
+    const rows = records
+      .filter(r => (r.dept || '(Tanpa Departemen)') === g.dept)
+      .sort((a, b) => a.nama.localeCompare(b.nama) || dateKey(a.tgl) - dateKey(b.tgl));
+
+    const head = ['No', 'Nama', 'Tanggal'];
+    for (let k = 1; k <= maxScan; k++) head.push('Scan ' + k);
+    const body = rows.map((r, i) => {
+      const row = [i + 1, r.nama, dateStr(r.tgl)];
+      for (let k = 0; k < maxScan; k++) row.push(r.scans[k] || '');
+      return row;
+    });
+
+    const title = titleFor(g.dept);
+    const period = 'Periode: ' + periodText(g);
+    const firstPage = doc.internal.getNumberOfPages();
+
+    doc.autoTable({
+      head: [head], body,
+      startY: 78,
+      margin: { top: 78, left: 30, right: 30, bottom: 36 },
+      theme: 'grid',
+      styles: { fontSize: 8.5, cellPadding: 3.5, halign: 'center', valign: 'middle', lineColor: [210, 214, 220] },
+      headStyles: { fillColor: [26, 86, 219], textColor: 255, fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [247, 249, 252] },
+      columnStyles: { 0: { cellWidth: 28 }, 1: { halign: 'left', cellWidth: 110 }, 2: { cellWidth: 70 } },
+      didDrawPage: () => {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 24, 39);
+        doc.text(title, pageW / 2, 38, { align: 'center' });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(80, 90, 105);
+        doc.text(period, pageW / 2, 56, { align: 'center' });
+      }
+    });
+  });
+
+  const total = doc.internal.getNumberOfPages();
+  const pageH = doc.internal.pageSize.getHeight();
+  for (let p = 1; p <= total; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(130);
+    doc.text(`Halaman ${p} dari ${total}`, pageW - 30, pageH - 18, { align: 'right' });
+    doc.text(`Dicetak ${new Date().toLocaleDateString('id-ID')}`, 30, pageH - 18);
+  }
+
+  const g0 = summary.groups[0];
+  const slug = (summary.groups.length === 1 ? titleFor(g0.dept) : 'Absen Nadiraa').replace(/\s+/g, '_');
+  const per = g0.minD ? `_${g0.minD.y}-${pad(g0.minD.m)}-${pad(g0.minD.d)}_sd_${g0.maxD.y}-${pad(g0.maxD.m)}-${pad(g0.maxD.d)}` : '';
+  const fname = `${slug}${per}.pdf`;
+  doc.save(fname);
+  toast(`✓ "${fname}" berhasil diunduh`);
+}
+
 // ── RESET ────────────────────────────────────────────────────────────────────
+function clearResults() {
+  records = []; summary = null; maxScan = 0;
+  document.getElementById('btnExport').disabled = true;
+  document.getElementById('btnPdf').disabled = true;
+  document.getElementById('stats').classList.remove('show');
+  document.getElementById('meta').classList.remove('show');
+  document.getElementById('resultTable').style.display = 'none';
+  document.getElementById('resultTable').innerHTML = '';
+  document.getElementById('emptyMsg').style.display = '';
+  document.getElementById('tblInfo').textContent = '— belum ada data —';
+}
 function resetAll() {
-  workbook = null; rawRows = []; processed = []; headers = [];
+  workbook = null; rawRows = [];
   fileInput.value = '';
   document.getElementById('fileLoaded').classList.remove('show');
   document.getElementById('sheetSelector').style.display = 'none';
   document.getElementById('btnProcess').disabled = true;
-  document.getElementById('btnExport').disabled  = true;
-  document.getElementById('stats').classList.remove('show');
-  document.getElementById('legend').classList.remove('show');
-  document.getElementById('tblInfo').textContent = '— belum ada data —';
-  document.getElementById('resultTable').style.display = 'none';
-  document.getElementById('resultTable').innerHTML = '';
-  document.getElementById('emptyMsg').style.display = '';
+  clearResults();
 }
 
-function clearResults() {
-  processed = [];
-  document.getElementById('btnExport').disabled = true;
-  document.getElementById('stats').classList.remove('show');
-  document.getElementById('legend').classList.remove('show');
-  document.getElementById('resultTable').style.display = 'none';
-  document.getElementById('resultTable').innerHTML = '';
-  document.getElementById('emptyMsg').style.display = '';
-  document.getElementById('tblInfo').textContent = '— belum ada data —';
-}
-
-// ── TOAST ────────────────────────────────────────────────────────────────────
 function toast(msg) {
   const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
+  t.textContent = msg; t.classList.add('show');
   clearTimeout(t._timer);
   t._timer = setTimeout(() => t.classList.remove('show'), 3000);
 }
