@@ -69,6 +69,15 @@ td.c-rm{color:var(--warn);font-weight:700}
 .empty .icon{font-size:2rem;display:block;margin-bottom:.5rem}
 .toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#111827;color:#fff;font-family:var(--mono);font-size:.78rem;padding:.7rem 1.1rem;border-radius:8px;z-index:99;opacity:0;transform:translateY(12px);transition:all .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none}
 .toast.show{opacity:1;transform:translateY(0)}
+td.c-late{color:#dc2626;font-weight:700}
+tr.is-late{background:#fef2f2}
+.stat.s-late .val{color:#dc2626}
+.late-cfg{background:#fff;border:1.5px solid var(--border);border-radius:var(--radius);padding:.8rem 1.1rem;margin-bottom:1.25rem;display:flex;gap:.6rem 2rem;flex-wrap:wrap;align-items:center;font-size:.8rem;font-weight:600}
+.late-cfg .grp{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.late-cfg .grp b{color:var(--accent)}
+.late-cfg input[type=time]{font-family:var(--mono);font-size:.82rem;padding:.25rem .4rem;border:1px solid var(--border);border-radius:5px}
+.late-cfg small{color:var(--muted);font-weight:400;font-family:var(--mono);font-size:.68rem;width:100%}
+.chk{display:flex;align-items:center;gap:.4rem;font-size:.78rem;font-weight:600;cursor:pointer}
 @media (max-width:600px){.wrap{padding:1rem}.topbar{padding:.9rem 1rem}}
 </style>
 </head>
@@ -101,6 +110,12 @@ td.c-rm{color:var(--warn);font-weight:700}
     <select id="sheetSelect" style="font-family:var(--mono);font-size:.8rem;padding:.4rem .75rem;border-radius:6px;border:1.5px solid var(--border);background:#fff;cursor:pointer;"></select>
   </div>
 
+  <div class="late-cfg">
+    <div class="grp"><b>Weekday (Sen–Jum)</b> Shift 1 terlambat mulai <input type="time" id="wdS1" value="08:51"> Shift 2 <input type="time" id="wdS2" value="12:51"></div>
+    <div class="grp"><b>Weekend (Sab–Min)</b> Shift 1 terlambat mulai <input type="time" id="weS1" value="08:51"> Shift 2 <input type="time" id="weS2" value="12:51"></div>
+    <small>Isi jam pertama yang sudah dihitung terlambat (mis. 08:51 → scan 08:50 masih aman). Kosongkan jika shift tidak ada. Shift ditentukan otomatis dari scan pertama: mana yang jamnya lebih dekat. Telat (menit) dihitung dari 1 menit sebelum batas.</small>
+  </div>
+
   <div class="controls">
     <div class="win">Rentang dedup <input type="number" id="winMin" value="10" min="0" max="120"> menit</div>
     <button class="btn btn-primary" id="btnProcess" onclick="processData()" disabled>⚡ Proses Deduplikasi</button>
@@ -115,12 +130,24 @@ td.c-rm{color:var(--warn);font-weight:700}
     <div class="stat s-rows"><div class="val" id="sTotal">0</div><div class="lbl">Total Baris</div></div>
     <div class="stat s-removed"><div class="val" id="sRemoved">0</div><div class="lbl">Scan Dihapus</div></div>
     <div class="stat s-clean"><div class="val" id="sAffected">0</div><div class="lbl">Baris Terpengaruh</div></div>
+    <div class="stat s-late"><div class="val" id="sLate">0</div><div class="lbl">Terlambat</div></div>
     <div class="stat s-scan"><div class="val" id="sMaxScan">0</div><div class="lbl">Kolom Scan</div></div>
+  </div>
+
+  <div class="tbl-wrap" id="rmWrap" style="display:none;margin-bottom:1.25rem;">
+    <div class="tbl-head-bar"><strong>Rincian Duplikat Dihapus</strong><span id="rmInfo"></span></div>
+    <div class="tbl-scroll" style="max-height:320px;overflow-y:auto;"><table id="rmTable"></table></div>
+  </div>
+
+  <div class="tbl-wrap" id="lateWrap" style="display:none;margin-bottom:1.25rem;">
+    <div class="tbl-head-bar"><strong>Rekap Keterlambatan per Pegawai</strong><span id="lateInfo"></span></div>
+    <div class="tbl-scroll" style="max-height:320px;overflow-y:auto;"><table id="lateTable"></table></div>
   </div>
 
   <div class="tbl-wrap">
     <div class="tbl-head-bar">
       <strong>Hasil Preview</strong>
+      <label class="chk"><input type="checkbox" id="onlyLate" onchange="renderTable()"> Hanya yang terlambat</label>
       <span id="tblInfo">— belum ada data —</span>
     </div>
     <div class="tbl-scroll">
@@ -241,6 +268,41 @@ function dedup(minutes, win) {
   return { keep, removed };
 }
 
+// ── KETERLAMBATAN ────────────────────────────────────────────────────────────
+const CFG_IDS = ['wdS1', 'wdS2', 'weS1', 'weS2'];
+try {
+  const saved = JSON.parse(localStorage.getItem('absenLateCfg') || '{}');
+  CFG_IDS.forEach(id => { if (id in saved) document.getElementById(id).value = saved[id]; });
+} catch (e) {}
+CFG_IDS.forEach(id => document.getElementById(id).addEventListener('change', () => {
+  try {
+    const o = {}; CFG_IDS.forEach(i => o[i] = document.getElementById(i).value);
+    localStorage.setItem('absenLateCfg', JSON.stringify(o));
+  } catch (e) {}
+}));
+const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+function readT(id) {
+  const v = document.getElementById(id).value;
+  const m = /^(\d{1,2}):(\d{2})/.exec(v || '');
+  return m ? (+m[1]) * 60 + (+m[2]) : null;
+}
+function getCfg() {
+  return { wd: [readT('wdS1'), readT('wdS2')], we: [readT('weS1'), readT('weS2')] };
+}
+function dow(d) { return d ? new Date(d.y, d.m - 1, d.d).getDay() : null; }
+// Hasil: { shift, late } ; late = menit terlambat (0 = tepat waktu)
+function checkLate(firstMin, day, cfg) {
+  if (firstMin == null || day == null) return { shift: 0, late: 0 };
+  const lim = (day === 0 || day === 6) ? cfg.we : cfg.wd;
+  const cand = [];
+  if (lim[0] != null) cand.push({ shift: 1, lim: lim[0] });
+  if (lim[1] != null) cand.push({ shift: 2, lim: lim[1] });
+  if (!cand.length) return { shift: 0, late: 0 };
+  cand.sort((a, b) => Math.abs(firstMin - (a.lim - 1)) - Math.abs(firstMin - (b.lim - 1)));
+  const c = cand[0];
+  return { shift: c.shift, late: firstMin >= c.lim ? firstMin - (c.lim - 1) : 0 };
+}
+
 // ── PROCESS ──────────────────────────────────────────────────────────────────
 function processData() {
   if (rawRows.length < 2) { toast('⚠ Belum ada data'); return; }
@@ -266,7 +328,8 @@ function processData() {
   if (iWkt  < 0) iWkt  = iTgl + 1;   // semua kolom sejak "Waktu"/"Scan 1" ke kanan = scan
 
   records = [];
-  let totalRemoved = 0, affected = 0;
+  const cfg = getCfg();
+  let totalRemoved = 0, affected = 0, lateCount = 0;
   maxScan = 0;
 
   for (let i = hdrIdx + 1; i < rawRows.length; i++) {
@@ -284,8 +347,11 @@ function processData() {
     totalRemoved += removed.length;
     if (removed.length) affected++;
     maxScan = Math.max(maxScan, keep.length);
+    const day = dow(tgl);
+    const lt = checkLate(keep.length ? keep[0] : null, day, cfg);
+    if (lt.late > 0) lateCount++;
     records.push({
-      nama, dept, tgl,
+      nama, dept, tgl, day, shift: lt.shift, late: lt.late,
       scans: keep.map(hhmm),
       removed: removed.map(hhmm),
       rawCount: mins.length
@@ -309,6 +375,7 @@ function processData() {
   document.getElementById('sTotal').textContent    = records.length;
   document.getElementById('sRemoved').textContent  = totalRemoved;
   document.getElementById('sAffected').textContent = affected;
+  document.getElementById('sLate').textContent     = lateCount;
   document.getElementById('sMaxScan').textContent  = maxScan;
   document.getElementById('stats').classList.add('show');
   document.getElementById('tblInfo').textContent =
@@ -320,9 +387,11 @@ function processData() {
   meta.classList.add('show');
 
   renderTable();
+  renderRemoved();
+  renderLate();
   document.getElementById('btnExport').disabled = false;
   document.getElementById('btnPdf').disabled = false;
-  toast(`✓ Selesai: ${totalRemoved} scan duplikat dihapus dari ${affected} baris`);
+  toast(`✓ Selesai: ${totalRemoved} duplikat dihapus, ${lateCount} keterlambatan`);
 }
 
 function titleFor(dept) {
@@ -344,13 +413,17 @@ function esc(s) {
 function renderTable() {
   let html = '<thead><tr><th>Nama</th><th>Departemen</th><th>Tanggal</th>';
   for (let k = 1; k <= maxScan; k++) html += `<th class="scan-h">Scan ${k}</th>`;
-  html += '<th class="removed-h">Dihapus</th></tr></thead><tbody>';
+  html += '<th>Hari</th><th>Shift</th><th class="removed-h">Telat</th><th class="removed-h">Dihapus</th></tr></thead><tbody>';
 
+  const onlyLate = document.getElementById('onlyLate').checked;
   for (const r of records) {
-    html += `<tr><td class="c-name">${esc(r.nama)}</td><td class="c-dept">${esc(r.dept)}</td><td class="c-date">${dateStr(r.tgl)}</td>`;
+    if (onlyLate && !r.late) continue;
+    html += `<tr class="${r.late ? 'is-late' : ''}"><td class="c-name">${esc(r.nama)}</td><td class="c-dept">${esc(r.dept)}</td><td class="c-date">${dateStr(r.tgl)}</td>`;
     for (let k = 0; k < maxScan; k++) {
       html += r.scans[k] ? `<td class="c-scan">${r.scans[k]}</td>` : '<td></td>';
     }
+    html += `<td>${r.day == null ? '' : HARI[r.day]}</td><td>${r.shift || ''}</td>` +
+      (r.late ? `<td class="c-late">${r.late} mnt</td>` : '<td>—</td>');
     html += r.removed.length
       ? `<td class="c-rm" title="${r.removed.join(', ')}">-${r.removed.length} <span class="c-dup">${r.removed.join(' ')}</span></td>`
       : '<td>—</td>';
@@ -363,26 +436,83 @@ function renderTable() {
   document.getElementById('emptyMsg').style.display = 'none';
 }
 
+function lateRecap() {
+  const m = new Map();
+  for (const r of records) {
+    const k = r.nama + '||' + r.dept;
+    if (!m.has(k)) m.set(k, { nama: r.nama, dept: r.dept, hadir: 0, telat: 0, total: 0, maks: 0, tgl: [] });
+    const g = m.get(k);
+    g.hadir++;
+    if (r.late) { g.telat++; g.total += r.late; g.maks = Math.max(g.maks, r.late); g.tgl.push(pad(r.tgl.d) + '/' + pad(r.tgl.m) + ' (' + r.late + ')'); }
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
+}
+function renderLate() {
+  const list = lateRecap().filter(g => g.telat);
+  const wrap = document.getElementById('lateWrap');
+  if (!list.length) { wrap.style.display = 'none'; return; }
+  let html = '<thead><tr><th>Nama</th><th>Departemen</th><th>Hari Hadir</th><th class="removed-h">Kali Telat</th><th class="removed-h">Total Telat (mnt)</th><th>Terlama (mnt)</th><th>Tanggal (menit)</th></tr></thead><tbody>';
+  for (const g of list) {
+    html += `<tr><td class="c-name">${esc(g.nama)}</td><td class="c-dept">${esc(g.dept)}</td><td>${g.hadir}</td><td class="c-late">${g.telat}</td><td class="c-late">${g.total}</td><td>${g.maks}</td><td>${esc(g.tgl.join(', '))}</td></tr>`;
+  }
+  document.getElementById('lateTable').innerHTML = html + '</tbody>';
+  document.getElementById('lateInfo').textContent = `${list.length} pegawai pernah terlambat`;
+  wrap.style.display = '';
+}
+
+function removedList() {
+  return records.filter(r => r.removed.length);
+}
+function renderRemoved() {
+  const list = removedList();
+  const wrap = document.getElementById('rmWrap');
+  if (!list.length) { wrap.style.display = 'none'; return; }
+  let html = '<thead><tr><th>Nama</th><th>Departemen</th><th>Tanggal</th><th class="scan-h">Scan Dipakai</th><th class="removed-h">Scan Dihapus</th></tr></thead><tbody>';
+  for (const r of list) {
+    html += `<tr><td class="c-name">${esc(r.nama)}</td><td class="c-dept">${esc(r.dept)}</td><td class="c-date">${dateStr(r.tgl)}</td>` +
+            `<td class="c-scan">${r.scans.join(' · ')}</td><td class="c-rm">${r.removed.join(' · ')}</td></tr>`;
+  }
+  document.getElementById('rmTable').innerHTML = html + '</tbody>';
+  document.getElementById('rmInfo').textContent = `${list.length} baris punya duplikat`;
+  wrap.style.display = '';
+}
+
 // ── EXPORT EXCEL ─────────────────────────────────────────────────────────────
 function exportExcel() {
   if (!records.length) { toast('⚠ Proses data dulu'); return; }
   const head = ['Nama', 'Departemen', 'Tanggal'];
   for (let k = 1; k <= maxScan; k++) head.push('Scan ' + k);
+  head.push('Hari', 'Shift', 'Telat (menit)');
   const rows = [head];
   for (const r of records) {
     const row = [r.nama, r.dept, dateStr(r.tgl)];
     for (let k = 0; k < maxScan; k++) row.push(r.scans[k] || '');
+    row.push(r.day == null ? '' : HARI[r.day], r.shift || '', r.late || 0);
     rows.push(row);
   }
   const ws = XLSX.utils.aoa_to_sheet(rows);
   const range = XLSX.utils.decode_range(ws['!ref']);
   for (let R = 1; R <= range.e.r; R++) for (let C = 0; C <= range.e.c; C++) {
     const a = XLSX.utils.encode_cell({ r: R, c: C });
-    if (ws[a] && ws[a].v !== '') ws[a].t = 's';
+    if (C < range.e.c && ws[a] && ws[a].v !== '') ws[a].t = 's';   // kolom Telat tetap angka
   }
-  ws['!cols'] = head.map((h, i) => ({ wch: i === 0 ? 20 : i === 1 ? 22 : i === 2 ? 13 : 9 }));
+  ws['!cols'] = head.map((h, i) => ({ wch: i === 0 ? 24 : i === 1 ? 22 : i === 2 ? 13 : h === 'Telat (menit)' ? 14 : 9 }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Absen');
+  const lr = lateRecap();
+  const lrows = [['Nama', 'Departemen', 'Hari Hadir', 'Kali Telat', 'Total Telat (menit)', 'Terlama (menit)', 'Tanggal (menit)']];
+  for (const g of lr) lrows.push([g.nama, g.dept, g.hadir, g.telat, g.total, g.maks, g.tgl.join(', ')]);
+  const ws3 = XLSX.utils.aoa_to_sheet(lrows);
+  ws3['!cols'] = [{ wch: 24 }, { wch: 22 }, { wch: 11 }, { wch: 11 }, { wch: 18 }, { wch: 15 }, { wch: 60 }];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Rekap Telat');
+  const rm = removedList();
+  if (rm.length) {
+    const rrows = [['Nama', 'Departemen', 'Tanggal', 'Scan Dipakai', 'Scan Dihapus']];
+    for (const r of rm) rrows.push([r.nama, r.dept, dateStr(r.tgl), r.scans.join(', '), r.removed.join(', ')]);
+    const ws2 = XLSX.utils.aoa_to_sheet(rrows);
+    ws2['!cols'] = [{ wch: 24 }, { wch: 22 }, { wch: 13 }, { wch: 32 }, { wch: 22 }];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Duplikat Dihapus');
+  }
   const fname = `Absen_Dedup_${new Date().toISOString().slice(0, 10)}.xlsx`;
   XLSX.writeFile(wb, fname);
   toast(`✓ "${fname}" berhasil diunduh`);
@@ -402,10 +532,10 @@ function exportPDF() {
       .filter(r => (r.dept || '(Tanpa Departemen)') === g.dept)
       .sort((a, b) => a.nama.localeCompare(b.nama) || dateKey(a.tgl) - dateKey(b.tgl));
 
-    const head = ['Nama', 'Tanggal'];
+    const head = ['Nama', 'Tanggal', 'Hari'];
     for (let k = 1; k <= maxScan; k++) head.push('Scan ' + k);
     const body = rows.map(r => {
-      const row = [r.nama, dateStr(r.tgl)];
+      const row = [r.nama, dateStr(r.tgl), r.day == null ? '' : HARI[r.day]];
       for (let k = 0; k < maxScan; k++) row.push(r.scans[k] || '');
       return row;
     });
@@ -426,7 +556,12 @@ function exportPDF() {
       styles: { fontSize: 8.5, cellPadding: 3.5, halign: 'center', valign: 'middle',
                 textColor: 0, lineColor: 0, lineWidth: 0.4, fillColor: 255 },
       headStyles: { fillColor: 255, textColor: 0, fontStyle: 'bold', lineColor: 0, lineWidth: 0.6 },
-      columnStyles: { 0: { halign: 'left', cellWidth: 110 }, 1: { cellWidth: 70 } }
+      columnStyles: { 0: { halign: 'left', cellWidth: 110 }, 1: { cellWidth: 70 } },
+      didParseCell: d => {
+        if (d.section === 'body' && rows[d.row.index] && rows[d.row.index].late) {
+          if (d.column.index === 3) d.cell.styles.fillColor = [255, 190, 190];   // blok merah tipis di Scan 1 yang telat
+        }
+      }
     });
   });
 
@@ -454,6 +589,8 @@ function clearResults() {
   document.getElementById('btnPdf').disabled = true;
   document.getElementById('stats').classList.remove('show');
   document.getElementById('meta').classList.remove('show');
+  document.getElementById('rmWrap').style.display = 'none';
+  document.getElementById('lateWrap').style.display = 'none';
   document.getElementById('resultTable').style.display = 'none';
   document.getElementById('resultTable').innerHTML = '';
   document.getElementById('emptyMsg').style.display = '';
