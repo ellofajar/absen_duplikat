@@ -243,6 +243,7 @@ function extractTimes(v) {
   if (v === '' || v == null) return [];
   if (typeof v === 'number') {
     const frac = v - Math.floor(v);
+    if (v >= 1 && frac === 0) return [];   // angka bulat = tanggal saja (serial Excel), bukan jam
     return [Math.round(frac * 24 * 60) % (24 * 60)];
   }
   const out = [];
@@ -325,7 +326,8 @@ function processData() {
   if (iNama < 0) iNama = 0;
   if (iTgl  < 0) iTgl  = 2;
   if (iDept < 0 && iKantor < 0) iDept = 1;
-  if (iWkt  < 0) iWkt  = iTgl + 1;   // semua kolom sejak "Waktu"/"Scan 1" ke kanan = scan
+  if (iWkt  < 0) iWkt  = iTgl + 1;   // semua kolom sejak "Waktu"/"Scan 1" ke kanan = scan (kecuali kolom tanggal)
+  const isDateCol = head.map(h => /date|tanggal|tgl/i.test(h));   // mis. kolom "eDate"
 
   records = [];
   const cfg = getCfg();
@@ -340,7 +342,9 @@ function processData() {
     if (!dept && iKantor >= 0) dept = String(r[iKantor] ?? '').trim();
     const tgl  = parseDate(r[iTgl]);
     let mins = [];
-    for (let c = iWkt; c < r.length; c++) mins = mins.concat(extractTimes(r[c]));
+    for (let c = iWkt; c < r.length; c++) {
+      if (!isDateCol[c]) mins = mins.concat(extractTimes(r[c]));
+    }
     if (!nama && !tgl && !mins.length) continue;
 
     const { keep, removed } = dedup(mins, win);
