@@ -110,7 +110,9 @@ tr.is-late{background:#fef2f2}
     <select id="sheetSelect" style="font-family:var(--mono);font-size:.8rem;padding:.4rem .75rem;border-radius:6px;border:1.5px solid var(--border);background:#fff;cursor:pointer;"></select>
   </div>
 
-  <div class="late-cfg">
+  <label class="chk" style="margin-bottom:.75rem;"><input type="checkbox" id="cekTelat"> Cek keterlambatan juga</label>
+
+  <div class="late-cfg" id="lateCfg" style="display:none;">
     <div class="grp"><b>Weekday (Sen–Jum)</b> Shift 1 terlambat mulai <input type="time" id="wdS1" value="08:51"> Shift 2 <input type="time" id="wdS2" value="12:51"></div>
     <div class="grp"><b>Weekend (Sab–Min)</b> Shift 1 terlambat mulai <input type="time" id="weS1" value="08:51"> Shift 2 <input type="time" id="weS2" value="12:51"></div>
     <small>Isi jam pertama yang sudah dihitung terlambat (mis. 08:51 → scan 08:50 masih aman). Kosongkan jika shift tidak ada. Shift ditentukan otomatis dari scan pertama: mana yang jamnya lebih dekat. Telat (menit) dihitung dari 1 menit sebelum batas.</small>
@@ -130,7 +132,7 @@ tr.is-late{background:#fef2f2}
     <div class="stat s-rows"><div class="val" id="sTotal">0</div><div class="lbl">Total Baris</div></div>
     <div class="stat s-removed"><div class="val" id="sRemoved">0</div><div class="lbl">Scan Dihapus</div></div>
     <div class="stat s-clean"><div class="val" id="sAffected">0</div><div class="lbl">Baris Terpengaruh</div></div>
-    <div class="stat s-late"><div class="val" id="sLate">0</div><div class="lbl">Terlambat</div></div>
+    <div class="stat s-late" id="statLate" style="display:none;"><div class="val" id="sLate">0</div><div class="lbl">Terlambat</div></div>
     <div class="stat s-scan"><div class="val" id="sMaxScan">0</div><div class="lbl">Kolom Scan</div></div>
   </div>
 
@@ -147,7 +149,7 @@ tr.is-late{background:#fef2f2}
   <div class="tbl-wrap">
     <div class="tbl-head-bar">
       <strong>Hasil Preview</strong>
-      <label class="chk"><input type="checkbox" id="onlyLate" onchange="renderTable()"> Hanya yang terlambat</label>
+      <label class="chk" id="onlyLateWrap" style="display:none;"><input type="checkbox" id="onlyLate" onchange="renderTable()"> Hanya yang terlambat</label>
       <span id="tblInfo">— belum ada data —</span>
     </div>
     <div class="tbl-scroll">
@@ -281,6 +283,17 @@ CFG_IDS.forEach(id => document.getElementById(id).addEventListener('change', () 
     localStorage.setItem('absenLateCfg', JSON.stringify(o));
   } catch (e) {}
 }));
+// Centang "Cek keterlambatan": mati = hanya hapus duplikat (tampilan & export tanpa data telat)
+const lateOn = () => document.getElementById('cekTelat').checked;
+function toggleLate() {
+  const on = lateOn();
+  document.getElementById('lateCfg').style.display = on ? '' : 'none';
+  document.getElementById('statLate').style.display = on ? '' : 'none';
+  document.getElementById('onlyLateWrap').style.display = on ? '' : 'none';
+  if (!on) document.getElementById('onlyLate').checked = false;
+  if (records.length) processData();   // hasil yang sudah ada langsung dihitung ulang
+}
+document.getElementById('cekTelat').addEventListener('change', toggleLate);
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 function readT(id) {
   const v = document.getElementById(id).value;
@@ -347,12 +360,13 @@ function processData() {
     }
     if (!nama && !tgl && !mins.length) continue;
 
+    mins = mins.filter(t => t !== 0);   // 00:00 = sel kosong / tanggal tanpa jam, bukan scan
     const { keep, removed } = dedup(mins, win);
     totalRemoved += removed.length;
     if (removed.length) affected++;
     maxScan = Math.max(maxScan, keep.length);
     const day = dow(tgl);
-    const lt = checkLate(keep.length ? keep[0] : null, day, cfg);
+    const lt = lateOn() ? checkLate(keep.length ? keep[0] : null, day, cfg) : { shift: 0, late: 0 };
     if (lt.late > 0) lateCount++;
     records.push({
       nama, dept, tgl, day, shift: lt.shift, late: lt.late,
@@ -395,7 +409,7 @@ function processData() {
   renderLate();
   document.getElementById('btnExport').disabled = false;
   document.getElementById('btnPdf').disabled = false;
-  toast(`✓ Selesai: ${totalRemoved} duplikat dihapus, ${lateCount} keterlambatan`);
+  toast(`✓ Selesai: ${totalRemoved} duplikat dihapus` + (lateOn() ? `, ${lateCount} keterlambatan` : ''));
 }
 
 function titleFor(dept) {
@@ -417,7 +431,8 @@ function esc(s) {
 function renderTable() {
   let html = '<thead><tr><th>Nama</th><th>Departemen</th><th>Tanggal</th>';
   for (let k = 1; k <= maxScan; k++) html += `<th class="scan-h">Scan ${k}</th>`;
-  html += '<th>Hari</th><th>Shift</th><th class="removed-h">Telat</th><th class="removed-h">Dihapus</th></tr></thead><tbody>';
+  const late = lateOn();
+  html += '<th>Hari</th>' + (late ? '<th>Shift</th><th class="removed-h">Telat</th>' : '') + '<th class="removed-h">Dihapus</th></tr></thead><tbody>';
 
   const onlyLate = document.getElementById('onlyLate').checked;
   for (const r of records) {
@@ -426,8 +441,8 @@ function renderTable() {
     for (let k = 0; k < maxScan; k++) {
       html += r.scans[k] ? `<td class="c-scan">${r.scans[k]}</td>` : '<td></td>';
     }
-    html += `<td>${r.day == null ? '' : HARI[r.day]}</td><td>${r.shift || ''}</td>` +
-      (r.late ? `<td class="c-late">${r.late} mnt</td>` : '<td>—</td>');
+    html += `<td>${r.day == null ? '' : HARI[r.day]}</td>`;
+    if (late) html += `<td>${r.shift || ''}</td>` + (r.late ? `<td class="c-late">${r.late} mnt</td>` : '<td>—</td>');
     html += r.removed.length
       ? `<td class="c-rm" title="${r.removed.join(', ')}">-${r.removed.length} <span class="c-dup">${r.removed.join(' ')}</span></td>`
       : '<td>—</td>';
@@ -454,7 +469,7 @@ function lateRecap() {
 function renderLate() {
   const list = lateRecap().filter(g => g.telat);
   const wrap = document.getElementById('lateWrap');
-  if (!list.length) { wrap.style.display = 'none'; return; }
+  if (!lateOn() || !list.length) { wrap.style.display = 'none'; return; }
   let html = '<thead><tr><th>Nama</th><th>Departemen</th><th>Hari Hadir</th><th class="removed-h">Kali Telat</th><th class="removed-h">Total Telat (mnt)</th><th>Terlama (mnt)</th><th>Tanggal (menit)</th></tr></thead><tbody>';
   for (const g of list) {
     html += `<tr><td class="c-name">${esc(g.nama)}</td><td class="c-dept">${esc(g.dept)}</td><td>${g.hadir}</td><td class="c-late">${g.telat}</td><td class="c-late">${g.total}</td><td>${g.maks}</td><td>${esc(g.tgl.join(', '))}</td></tr>`;
@@ -486,19 +501,22 @@ function exportExcel() {
   if (!records.length) { toast('⚠ Proses data dulu'); return; }
   const head = ['Nama', 'Departemen', 'Tanggal'];
   for (let k = 1; k <= maxScan; k++) head.push('Scan ' + k);
-  head.push('Hari', 'Shift', 'Telat (menit)');
+  const late = lateOn();
+  head.push('Hari');
+  if (late) head.push('Shift', 'Telat (menit)');
   const rows = [head];
   for (const r of records) {
     const row = [r.nama, r.dept, dateStr(r.tgl)];
     for (let k = 0; k < maxScan; k++) row.push(r.scans[k] || '');
-    row.push(r.day == null ? '' : HARI[r.day], r.shift || '', r.late || 0);
+    row.push(r.day == null ? '' : HARI[r.day]);
+    if (late) row.push(r.shift || '', r.late || 0);
     rows.push(row);
   }
   const ws = XLSX.utils.aoa_to_sheet(rows);
   const range = XLSX.utils.decode_range(ws['!ref']);
   for (let R = 1; R <= range.e.r; R++) for (let C = 0; C <= range.e.c; C++) {
     const a = XLSX.utils.encode_cell({ r: R, c: C });
-    if (C < range.e.c && ws[a] && ws[a].v !== '') ws[a].t = 's';   // kolom Telat tetap angka
+    if (head[C] !== 'Telat (menit)' && ws[a] && ws[a].v !== '') ws[a].t = 's';   // kolom Telat tetap angka
   }
   ws['!cols'] = head.map((h, i) => ({ wch: i === 0 ? 24 : i === 1 ? 22 : i === 2 ? 13 : h === 'Telat (menit)' ? 14 : 9 }));
   const wb = XLSX.utils.book_new();
@@ -508,7 +526,7 @@ function exportExcel() {
   for (const g of lr) lrows.push([g.nama, g.dept, g.hadir, g.telat, g.total, g.maks, g.tgl.join(', ')]);
   const ws3 = XLSX.utils.aoa_to_sheet(lrows);
   ws3['!cols'] = [{ wch: 24 }, { wch: 22 }, { wch: 11 }, { wch: 11 }, { wch: 18 }, { wch: 15 }, { wch: 60 }];
-  XLSX.utils.book_append_sheet(wb, ws3, 'Rekap Telat');
+  if (late) XLSX.utils.book_append_sheet(wb, ws3, 'Rekap Telat');
   const rm = removedList();
   if (rm.length) {
     const rrows = [['Nama', 'Departemen', 'Tanggal', 'Scan Dipakai', 'Scan Dihapus']];
